@@ -1,14 +1,23 @@
-# Daylit
+﻿# Daylit
 
 **A free world clock map for a TV or spare monitor.** Daylit shows where on Earth it is day and night right now, with the twilight bands, the sun and moon, time zones and the space station drifting past. Leave it running full screen and it quietly keeps time on the wall. Walk up to it, zoom in on your town and it tells you how much daylight is left.
 
 It is one web page. It runs in any modern browser, needs no account or install, and works with no internet connection.
 
-![Daylit on a 16:9 screen](docs/screenshot.jpg)
+**â–¶ Try it live, no download: [daylitclock.com](https://daylitclock.com)**
+
+[![Daylit on a 16:9 screen (click to open the live demo)](docs/screenshot.jpg)](https://daylitclock.com)
+
+A few moments to look at in the demo:
+
+- [Right now](https://daylitclock.com) â€” the live clock
+- [Total solar eclipse, 2 August 2027](https://cgfgsks201.github.io/daylit/?time=2027-08-02T10:00:00Z) â€” switch on *Solar eclipse paths* in the Layers panel (press L)
+- [June solstice](https://cgfgsks201.github.io/daylit/?time=2027-06-21T12:00:00Z) â€” midnight sun over the Arctic
+- [December solstice](https://cgfgsks201.github.io/daylit/?time=2026-12-21T15:00:00Z) â€” the view in the screenshot above
 
 ## Try it
 
-**In your browser, right now:** [cgfgsks201.github.io/daylit](https://cgfgsks201.github.io/daylit/). Press **F** for full screen and **L** for the layers.
+**In your browser, right now:** [daylitclock.com](https://daylitclock.com) (also at [cgfgsks201.github.io/daylit](https://cgfgsks201.github.io/daylit/)). Press **F** for full screen and **L** for the layers.
 
 **To keep it, or to run it with no internet:**
 
@@ -37,7 +46,7 @@ Works in Chrome, Edge and Firefox on Windows, macOS and Linux. Any screen shape 
 
 Every layer has a strength slider, and a list in the corner shows what is switched on with a colour key.
 
-**Zoom in** with the mouse wheel or + / − to see your area in detail with sunrise and sunset times. On a display nobody touches it returns to the whole world after 15 seconds, or you can turn zooming off completely.
+**Zoom in** with the mouse wheel or + / âˆ’ to see your area in detail with sunrise and sunset times. On a display nobody touches it returns to the whole world after 15 seconds, or you can turn zooming off completely.
 
 ### Keys
 
@@ -47,10 +56,10 @@ Every layer has a strength slider, and a list in the corner shows what is switch
 | O | Quick options (map centre, map type, zoom) |
 | L | All layers and settings |
 | M | Switch political / satellite map |
-| Scroll, drag, + / − | Zoom and pan |
+| Scroll, drag, + / âˆ’ | Zoom and pan |
 | 0 | Back to the whole map |
 | Home | Whole map, centred on the sun |
-| ← → | Move the map centre 15° |
+| â† â†’ | Move the map centre 15Â° |
 
 Settings are saved in your browser. **Reset all settings** in the menu puts everything back.
 
@@ -95,7 +104,7 @@ Daylit stands on the work of many people and organisations who share their data 
 - **Shipping lanes:** World Bank / IMF, Global Shipping Traffic Density (CC BY 4.0), from Cerdeiro, Komaromi, Liu and Saeed (2020)
 - **Power plants:** Global Power Plant Database, World Resources Institute and partners (CC BY 4.0)
 - **Power grid:** Gridfinder, Arderne, Nicolas, Zorn and Koks (2020), *Predictive mapping of the global power system using open data*, Scientific Data 7, 19 (CC BY 4.0)
-- **Historical borders:** [historical-basemaps](https://github.com/aourednik/historical-basemaps) by André Ourednik (GPL-3.0)
+- **Historical borders:** [historical-basemaps](https://github.com/aourednik/historical-basemaps) by AndrÃ© Ourednik (GPL-3.0)
 - **Code libraries:** [D3](https://d3js.org) and [topojson-client](https://github.com/topojson/topojson-client) by Mike Bostock (ISC)
 
 Full details, including dates and download addresses, are in [docs/SOURCES.md](docs/SOURCES.md).
