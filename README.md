@@ -1,0 +1,107 @@
+# Daylit
+
+**A free world clock map for a TV or spare monitor.** Daylit shows where on Earth it is day and night right now, with the twilight bands, the sun and moon, time zones and the space station drifting past. Leave it running full screen and it quietly keeps time on the wall. Walk up to it, zoom in on your town and it tells you how much daylight is left.
+
+It is one web page. It runs in any modern browser, needs no account or install, and works with no internet connection.
+
+![Daylit on a 16:9 screen](docs/screenshot.jpg)
+
+## Try it
+
+1. On this page, click the green **Code** button, then **Download ZIP**.
+2. Unzip it anywhere.
+3. Open the folder and double-click **`index.html`**. It opens in your browser.
+4. Press **F** for full screen.
+
+That's it. To put it on a TV, do the same on whatever computer drives the TV (a mini PC, an old laptop or a Raspberry Pi with a browser) and leave it full screen.
+
+Works in Chrome, Edge and Firefox on Windows, macOS and Linux. Any screen shape works: 16:9 TVs, ultrawide monitors and multi-monitor walls, where the world repeats side by side.
+
+## What it shows
+
+**Always on:** day and night with soft twilight, the time where you are, UTC, the day on each side of the date line, and the moon's phase.
+
+**Switch on in the Layers panel (press L):**
+
+- **Sun and moon:** twilight bands (civil, nautical, astronomical), the analemma, where the moon is overhead and where it is rising, solar eclipse paths to 2035
+- **Space:** the International Space Station with its track and the area that can see it
+- **Maps:** political or satellite, greyscale, time zones, countries, states, 7,000+ cities, sea names
+- **The human world:** city lights at night, light pollution, population, shipping lanes, air routes, power plants, the power grid
+- **Earth:** volcanoes, carbon monoxide in the air by month
+- **History:** country and empire borders for 19 moments from 1000 BC to 1960
+- **Radio:** the Maidenhead grid
+
+Every layer has a strength slider, and a list in the corner shows what is switched on with a colour key.
+
+**Zoom in** with the mouse wheel or + / − to see your area in detail with sunrise and sunset times. On a display nobody touches it returns to the whole world after 15 seconds, or you can turn zooming off completely.
+
+### Keys
+
+| Key | Does |
+|---|---|
+| F / double-click | Full screen |
+| O | Quick options (map centre, map type, zoom) |
+| L | All layers and settings |
+| M | Switch political / satellite map |
+| Scroll, drag, + / − | Zoom and pan |
+| 0 | Back to the whole map |
+| Home | Whole map, centred on the sun |
+| ← → | Move the map centre 15° |
+
+Settings are saved in your browser. **Reset all settings** in the menu puts everything back.
+
+Add `?time=2027-08-02T10:00:00Z` to the address to see another moment (that one is the 2027 total eclipse).
+
+## Does it go online?
+
+No. Everything it needs is in the folder. The one exception is the space station: its orbit is stored in `lib/iss-orbit.js` and slowly goes out of date. When it is more than 30 days old, Daylit asks whether to fetch a fresh one (about 200 bytes from CelesTrak). It only does so if you click yes.
+
+## Plans
+
+Live layers are planned as optional add-ons, all off by default: earthquakes, weather, satellites, aurora and radio conditions among them. Daylit will also leave room for people to plug in paid data feeds they already subscribe to, kept on their own machine and never in this repository. See [docs/LAYERS.md](docs/LAYERS.md) for the full list, including ideas that licensing rules out.
+
+Ideas, bug reports and pull requests are welcome in the Issues tab.
+
+## Project files
+
+| Path | What |
+|---|---|
+| `index.html` | Page layout and styles |
+| `app.js` | All of Daylit's code |
+| `lib/` | Map data, images and two small libraries. Licences in [lib/LICENSES](lib/LICENSES/README.md) |
+| `lib/iss-orbit.js` | The space station's orbit (instructions inside for refreshing it by hand) |
+| `tools/precompute.ps1` | Rebuilds the light-pollution and population maps (Windows PowerShell) |
+| `tools/convert-downloads.ps1` | Rebuilds the other data files from their original downloads, and lists every download address |
+| `docs/SOURCES.md` | Where every bundled file came from, and its licence |
+| `docs/LAYERS.md` | Every layer Daylit has and could have |
+
+## Data and credits
+
+Daylit stands on the work of many people and organisations who share their data openly. Thank you to:
+
+- **Maps:** [Natural Earth](https://www.naturalearthdata.com/) (public domain), via [world-atlas](https://github.com/topojson/world-atlas)
+- **City lights:** NASA Earth Observatory, Black Marble
+- **Carbon monoxide:** NASA MOPITT, via NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)
+- **Eclipse predictions:** Fred Espenak, NASA GSFC
+- **ISS orbit:** [CelesTrak](https://celestrak.org)
+- **Volcanoes:** Global Volcanism Program, Smithsonian Institution, *Volcanoes of the World*
+- **Air routes:** [OpenFlights](https://openflights.org/data.php) (ODbL)
+- **Shipping lanes:** World Bank / IMF, Global Shipping Traffic Density (CC BY 4.0), from Cerdeiro, Komaromi, Liu and Saeed (2020)
+- **Power plants:** Global Power Plant Database, World Resources Institute and partners (CC BY 4.0)
+- **Power grid:** Gridfinder, Arderne, Nicolas, Zorn and Koks (2020), *Predictive mapping of the global power system using open data*, Scientific Data 7, 19 (CC BY 4.0)
+- **Historical borders:** [historical-basemaps](https://github.com/aourednik/historical-basemaps) by André Ourednik (GPL-3.0)
+- **Code libraries:** [D3](https://d3js.org) and [topojson-client](https://github.com/topojson/topojson-client) by Mike Bostock (ISC)
+
+Full details, including dates and download addresses, are in [docs/SOURCES.md](docs/SOURCES.md).
+
+## Licence
+
+Daylit's own code is under the [MIT licence](LICENSE): use it, change it, share it, sell it, just keep the notice. The bundled data and libraries keep their own licences, listed in [lib/LICENSES](lib/LICENSES/README.md). In short: the historical borders are GPL-3.0, a few data layers need their credit shown (the About tab in the Layers panel does this), and the rest is public domain or similar.
+
+## How it was made
+
+Daylit was designed and directed by its owner and written with the help of **Claude**, an AI model made by Anthropic. The code, data processing and documentation were produced in conversation with Claude, then tested and reviewed in the browser. It is shared in the hope that it is useful; please report anything that looks wrong.
+
+## Not affiliated
+
+This is an independent project, written from scratch. It is not affiliated with or endorsed by Geochron or any other company, and no code, artwork, maps or data were taken from them. Every bundled file and its source is listed in [docs/SOURCES.md](docs/SOURCES.md). "Geochron" is a registered trademark of its owner.

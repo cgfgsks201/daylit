@@ -1,0 +1,11 @@
+# Your own settings, keys and paid-data providers never go in the repo
+config.local.*
+providers/local/
+*.key
+.env
+
+# Windows / editor clutter
+Thumbs.db
+desktop.ini
+.vscode/
+*.tmp
