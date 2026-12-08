@@ -639,7 +639,8 @@
   }
 
   function build() {
-    W = innerWidth; H = innerHeight; dpr = devicePixelRatio || 1;
+    // Drawing at more than twice the page's pixel size costs a lot on high-density phone screens and looks the same
+    W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
     SH = Math.round(clamp(H * 0.085, 56, 150));
     HM = H - SH;
     S = HM / (Y0 - millerY(LAT_BOT * D2R));
@@ -910,7 +911,9 @@
         if (performance.now() - t0 > 12) break;
         let t = tileCache.get(v.key);
         if (!t) { t = { key: v.key, L: v.L, tx: v.tx, ty: v.ty, used: stamp }; tileCache.set(v.key, t); }
+        const r0 = performance.now();
         renderTile(t); t.ready = true; t.dirty = false; pending--;
+        perfAdd('tiles', r0); if (PERF) perfAcc.tileN = (perfAcc.tileN || 0) + 1;
       }
       for (const v of list) v.t = tileCache.get(v.key);
       if (tileCache.size > maxTiles()) {
@@ -948,7 +951,10 @@
   // ---------------- day / night shading ----------------
   function makeShadeBuf(w, h) {
     const mc = mk(), gc = mk(); mc.width = gc.width = w; mc.height = gc.height = h;
-    return { w, h, mc, gc, mi: ctx2(mc).createImageData(w, h), gi: ctx2(gc).createImageData(w, h) };
+    const B = { w, h, mc, gc, mi: ctx2(mc).createImageData(w, h), gi: ctx2(gc).createImageData(w, h) };
+    const g = B.gi.data;                     // the glow is one colour; only its alpha changes from frame to frame
+    for (let i = 0; i < g.length; i += 4) { g[i] = 150; g[i + 1] = 222; g[i + 2] = 255; }
+    return B;
   }
   let SB = null, OB = null;                  // screen-sized (whole map) and padded (zoomed) buffers
   // how dark (0–255) for each sun altitude, in 0.1° steps from −90° to +90°: depends on the edge style and twilight mode
@@ -976,19 +982,34 @@
     }
     maskKey = key; return (maskLUT = lut);
   }
-  function shadeInto(sp, B, x0, y0, x1, y1) {
+  // The same two curves looked up by sin(altitude), which is what the shading works out per pixel, so no trig per pixel.
+  // 4096 steps: about 0.03° of altitude near the horizon, where the edges are.
+  const SN = 4096;
+  let shadeKey = '', shadeM = null, shadeG = null;
+  function getShadeLUT() {
     const lut = getMaskLUT();
+    if (shadeKey === maskKey) return;
+    shadeM = new Uint8Array(SN + 1); shadeG = new Uint8Array(SN + 1);
+    for (let k = 0; k <= SN; k++) {
+      const alt = Math.asin(k / SN * 2 - 1) * R2D;
+      shadeM[k] = lut[Math.round((alt + 90) * 10)];
+      shadeG[k] = 255 * (0.10 * smooth((alt + 1) / 25) + 0.16 * Math.exp(-((alt - 2) ** 2) / 20));
+    }
+    shadeKey = maskKey;
+  }
+  function shadeInto(sp, B, x0, y0, x1, y1) {
+    getShadeLUT();
+    const LM = shadeM, LG = shadeG, half = SN / 2;
     const sd = Math.sin(sp.dec * D2R), cd = Math.cos(sp.dec * D2R), sl = sp.subLon * D2R;
     const m = B.mi.data, g = B.gi.data, w = B.w, h = B.h;
     const cosD = new Float32Array(w);
     for (let x = 0; x < w; x++) cosD[x] = Math.cos(lonAt(x0 + (x + 0.5) / w * (x1 - x0)) * D2R - sl);
-    for (let y = 0, i = 0; y < h; y++) {
+    for (let y = 0, i = 3; y < h; y++) {
       const lat = clamp(latAt(y0 + (y + 0.5) / h * (y1 - y0)), -90, 90) * D2R, a = Math.sin(lat) * sd, b = Math.cos(lat) * cd;
       for (let x = 0; x < w; x++, i += 4) {
-        const alt = Math.asin(clamp(a + b * cosD[x], -1, 1)) * R2D;
-        m[i + 3] = lut[Math.round((alt + 90) * 10)];
-        g[i] = 150; g[i + 1] = 222; g[i + 2] = 255;
-        g[i + 3] = 255 * (0.10 * smooth((alt + 1) / 25) + 0.16 * Math.exp(-((alt - 2) ** 2) / 20));
+        let s = a + b * cosD[x]; s = s < -1 ? -1 : s > 1 ? 1 : s;
+        const k = (s + 1) * half + 0.5 | 0;
+        m[i] = LM[k]; g[i] = LG[k];
       }
     }
     ctx2(B.mc).putImageData(B.mi, 0, 0);
@@ -1015,10 +1036,11 @@
   }
   const ovX = dx => W / 2 + (dx - wrap180(VC - ov.VC)) * D2R * S * Z;
   const ovY = by => HM / 2 + (by - MY) * Z;
+  const ovFresh = now => ov && ov.slot === Math.floor(now / 10000) && Z / ov.Z < 1.5 && ov.Z / Z < 1.5 &&
+    ovX(ov.dx0) <= 0 && ovX(ov.dx1) >= W && ovY(ov.by0) <= 0 && ovY(ov.by1) >= HM;
   function ensureOverlay(now) {
-    const fresh = ov && ov.slot === Math.floor(now / 10000) && Z / ov.Z < 1.5 && ov.Z / Z < 1.5 &&
-      ovX(ov.dx0) <= 0 && ovX(ov.dx1) >= W && ovY(ov.by0) <= 0 && ovY(ov.by1) >= HM;
-    if (!fresh) computeOverlay(now);
+    if (ovFresh(now)) return;
+    const t = performance.now(); computeOverlay(now); perfAdd('overlay', t);
   }
 
   function computeLabels(x0, y0, x1, y1) {
@@ -1432,15 +1454,18 @@
     m.imageSmoothingEnabled = true; m.imageSmoothingQuality = 'high';
     m.fillStyle = '#000'; m.fillRect(0, 0, w, h);
     nsX.setTransform(1, 0, 0, 1, 0, 0); nsX.clearRect(0, 0, w, h);
-    const plan = zoomed ? tilePass(!anim) : null;
+    // no new tiles while two fingers are pinching (the zoom level keeps changing; nearby levels stand in)
+    const plan = zoomed ? tilePass(!anim && !pinching()) : null;
     lastPlan = plan;
+    let t = performance.now();
     if (zoomed) { drawTiles(m, 'day', plan); drawTiles(nsX, 'night', plan); }
     else { blit(m, dayC); blit(nsX, nightC); }
+    perfAdd('base', t); t = performance.now();
 
     // night = night map where the mask says so
     tmpX.globalCompositeOperation = 'copy';
     tmpX.imageSmoothingEnabled = true; tmpX.imageSmoothingQuality = 'high';
-    const useOv = zoomed && ov && !anim;
+    const useOv = zoomed && ov && !anim && !quick;
     const B = useOv ? OB : SB;
     const r = useOv ? [ovX(ov.dx0) * dpr, ovY(ov.by0) * dpr, (ovX(ov.dx1) - ovX(ov.dx0)) * dpr, (ovY(ov.by1) - ovY(ov.by0)) * dpr] : [0, 0, w, h];
     tmpX.drawImage(B.mc, r[0], r[1], r[2], r[3]);
@@ -1449,6 +1474,7 @@
     tmpX.globalCompositeOperation = 'source-over';
     m.globalAlpha = opts.nightStr / 100; m.drawImage(tmpC, 0, 0); m.globalAlpha = 1;
     m.drawImage(B.gc, r[0], r[1], r[2], r[3]);
+    perfAdd('night', t); t = performance.now();
 
     // greyscale: take the colour out of the base map only, so the layers drawn after it keep theirs
     if (opts.grey) {
@@ -1469,6 +1495,7 @@
     }
 
     if (!zoomed) blit(m, labC);
+    perfAdd('layers', t); t = performance.now();
     m.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (opts.maidenhead) drawMaidenhead(m);
     if (useOv) { drawLabels(m); drawTwilight(m); }
@@ -1505,6 +1532,7 @@
         haloText(m, 'You', px + 9, py, '#fff', 'rgba(0,0,0,.7)', 3);
       }
     }
+    perfAdd('marks', t);
     $('busy').style.opacity = plan && plan.pending ? 1 : 0;
     if (plan && plan.pending) requestFrame();
   }
@@ -1648,23 +1676,52 @@
 
   // ---------------- frame loop ----------------
   let built = false, last = -1, frameReq = 0, anim = null;
+  // While a finger or the mouse is moving the map, the detailed overlay (labels, twilight lines, fine shading) is not
+  // redone: frames use the quick shading instead, and the detail comes back once the map settles.
+  let moveT = 0, quick = false;
+  const moving = () => performance.now() - moveT < 150;
   function frame() {
     frameReq = 0;
     if (!built) return;
+    const f0 = performance.now();
     const now = nowMs(), utcH = utcHours(now);
     if (anim) stepAnim(utcH);
     if (Z === 1) VC = centerFor(utcH);
     updateMY();
     const sp = sunPos(now);
+    let t = performance.now();
     drawStrip(utcH);
+    perfAdd('strip', t);
     // shading buffer: about a third of screen resolution (more columns on ultrawide screens, so the edge stays smooth)
     const MWs = Math.min(1600, Math.round(W / 3)), MHs = Math.round(MWs * HM / W);
-    if (Z === 1 || anim) {
+    quick = Z > 1 && !anim && moving() && !ovFresh(now);
+    t = performance.now();
+    if (Z === 1 || anim || quick) {
       if (!SB || SB.w !== MWs || SB.h !== MHs) SB = makeShadeBuf(MWs, MHs);
       shadeInto(sp, SB, 0, 0, W, HM);
+      perfAdd('shade', t);
     } else ensureOverlay(now);
     compose(sp, utcH);
     updateText(now);
+    perfAdd('frame', f0); perfShow();
+  }
+
+  // ?perf in the address shows how long each part of a frame takes (milliseconds, averaged over half a second)
+  const PERF = /[?&]perf\b/.test(location.search), perfAcc = {};
+  let perfN = 0, perfT0 = performance.now(), perfEl = null;
+  function perfAdd(k, t0) { if (PERF) perfAcc[k] = (perfAcc[k] || 0) + performance.now() - t0; }
+  function perfShow() {
+    if (!PERF) return;
+    perfN++;
+    const el = performance.now() - perfT0;
+    if (el < 500) return;
+    if (!perfEl) { perfEl = document.createElement('div'); perfEl.id = 'perf'; document.body.appendChild(perfEl); }
+    const ms = k => ((perfAcc[k] || 0) / perfN).toFixed(1).padStart(6);
+    perfEl.textContent = `${(perfN * 1000 / el).toFixed(0)} fps  ${W}x${H} @${dpr}x  zoom ${Z.toFixed(1)}\n` +
+      `frame ${ms('frame')} ms\n strip${ms('strip')}  shade${ms('shade')}\n overlay${ms('overlay')}  tiles${ms('tiles')} (${perfAcc.tileN || 0})\n` +
+      ` base ${ms('base')}  night${ms('night')}\n layers${ms('layers')}  marks${ms('marks')}`;
+    for (const k in perfAcc) delete perfAcc[k];
+    perfN = 0; perfT0 = performance.now();
   }
   const requestFrame = () => { if (!frameReq) frameReq = requestAnimationFrame(frame); };
   function tick() {
@@ -1705,6 +1762,7 @@
   let saveViewT, settleT, lastInput = Date.now();
   const touched = () => { lastInput = Date.now(); anim = null; };
   function viewChanged() {
+    moveT = performance.now();
     requestFrame(); syncZoomUI();
     clearTimeout(settleT);       // once you stop moving, redo labels / lines / shading for exactly this view
     settleT = setTimeout(() => { if (Z > 1 && !anim && ov && (ov.Z !== Z || ov.VC !== VC || ov.MY !== MY)) { computeOverlay(nowMs()); requestFrame(); } }, 160);
@@ -1761,6 +1819,7 @@
   let drag = null, pinch = null;
   const pts = new Map();                       // active pointers on the map: id -> {x, y}
   const twoPts = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+  const pinching = () => pinch !== null;
   const endDrag = () => { drag = null; document.body.classList.remove('dragging'); };
   addEventListener('pointerdown', e => {
     lastInput = Date.now();

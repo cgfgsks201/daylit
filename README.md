@@ -66,6 +66,8 @@ Settings are saved in your browser. **Reset all settings** in the menu puts ever
 
 Add `?time=2027-08-02T10:00:00Z` to the address to see another moment (that one is the 2027 total eclipse).
 
+If it feels slow on your device, add `?perf` to the address: a small box in the corner shows the frame rate and how many milliseconds each part of drawing takes. Please include those numbers if you report it.
+
 ## Does it go online?
 
 No. Everything it needs is in the folder. The one exception is the space station: its orbit is stored in `lib/iss-orbit.js` and slowly goes out of date. When it is more than 30 days old, Daylit asks whether to fetch a fresh one (about 200 bytes from CelesTrak). It only does so if you click yes.

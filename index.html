@@ -54,6 +54,10 @@
                      box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
   #activeList .scale { display: flex; justify-content: flex-end; gap: 4.2vh; font-size: 1vh; color: rgba(200,215,240,.6); margin: -.2vh 0 .2vh; }
 
+  /* ?perf readout (frame timings, for finding slow spots) */
+  #perf { position: absolute; left: 6px; bottom: 6px; z-index: 9; pointer-events: none; padding: 4px 6px; border-radius: 4px;
+    background: rgba(0,0,0,.75); color: #9f9; font: 11px/1.35 monospace; white-space: pre; }
+
   /* hover readout */
   #tip {
     position: absolute; z-index: 4; pointer-events: none; display: none; padding: .9vh 1.2vh; border-radius: .8vh;
