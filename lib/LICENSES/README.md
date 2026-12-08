@@ -14,7 +14,7 @@ Daylit's own code is under the MIT licence (see `LICENSE` at the top of the proj
 | `power-grid.png` | Gridfinder (Arderne et al. 2020), **CC BY 4.0** | Credit the source |
 | Natural Earth files (`timezones.js`, `geo-lines.js`, `states*.js`, `state-names.js`, `cities.js`, `marine-names.js`, `relief.jpg`, `satellite.jpg`, tiles) and `population.png` | Public domain | Nothing; credit appreciated |
 | NASA files (`night-lights.jpg`, `light-pollution.png`, `co/*.png`, `eclipses.js`) | NASA data, free to use | Credit NASA as listed in SOURCES.md |
-| `volcanoes.js` | Smithsonian Global Volcanism Program | Cite the Global Volcanism Program |
+| `volcanoes.js` | Smithsonian Global Volcanism Program | CC0 (public domain dedication). Credit not required but requested: "Global Volcanism Program, Smithsonian Institution", https://volcano.si.edu/ |
 | `iss-orbit.js` | CelesTrak orbit data | Credit CelesTrak |
 
 The Layers panel's **About** tab shows the on-screen credit line for all of these.

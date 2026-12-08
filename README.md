@@ -102,7 +102,7 @@ Daylit stands on the work of many people and organisations who share their data 
 - **Carbon monoxide:** NASA MOPITT, via NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)
 - **Eclipse predictions:** Fred Espenak, NASA GSFC
 - **ISS orbit:** [CelesTrak](https://celestrak.org)
-- **Volcanoes:** Global Volcanism Program, Smithsonian Institution, *Volcanoes of the World*
+- **Volcanoes:** [Global Volcanism Program, Smithsonian Institution](https://volcano.si.edu/), *Volcanoes of the World* (CC0)
 - **Air routes:** [OpenFlights](https://openflights.org/data.php) (ODbL)
 - **Shipping lanes:** World Bank / IMF, Global Shipping Traffic Density (CC BY 4.0), from Cerdeiro, Komaromi, Liu and Saeed (2020)
 - **Power plants:** Global Power Plant Database, World Resources Institute and partners (CC BY 4.0)

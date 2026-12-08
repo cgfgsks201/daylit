@@ -79,7 +79,7 @@ Status: **Built** = in Daylit now · **Planned** = possible, not built yet · **
 | Carbon monoxide (by month) | **Built** | `lib/co/01–12.png`: NASA MOPITT monthly carbon monoxide via NASA GIBS. One image per calendar month (Nov 2023 – Oct 2024, December from 2021), so the map follows the seasons. MOPITT data ends Oct 2024 |
 | Population | **Built (estimate)** | `lib/population.png`, worked out from the 7,340 Natural Earth places already bundled (public domain). A broad picture only. Sharper later: GHSL or WorldPop, CC BY 4.0 (unverified) |
 | Light pollution | **Built (estimate)** | `lib/light-pollution.png`, worked out from the bundled Black Marble image: the lights spread out the way sky glow falls off with distance. A measured map later: VIIRS composites from the Earth Observation Group (free account, CC BY 4.0, unverified) |
-| Volcanoes | **Built** | Smithsonian Global Volcanism Program, 1,209 Holocene volcanoes coloured by last eruption (`lib/volcanoes.js`). Citation required. Weekly activity report could be added as a live layer |
+| Volcanoes | **Built** | Smithsonian Global Volcanism Program, 1,209 Holocene volcanoes coloured by last eruption (`lib/volcanoes.js`). CC0; credit requested and given. Weekly activity report could be added as a live layer |
 | Power plants | **Built** | `lib/power-plants.js`: 34,936 plants from the WRI Global Power Plant Database v1.3 (CC BY 4.0, data to about 2021), sized by capacity and coloured by fuel |
 | Power grid | **Built** | `lib/power-grid.png`: Gridfinder `grid.gpkg`, 3.7 million lines (mapped high-voltage lines plus predicted medium-voltage lines), CC BY 4.0 |
 | Pipelines and LNG terminals | Planned | Global Energy Monitor trackers, CC BY 4.0, download behind a form (unverified) |
