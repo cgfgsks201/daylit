@@ -1756,16 +1756,32 @@
     zoomAt(e.clientX, e.clientY - SH, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)));
   }, { passive: false });
 
-  let drag = null;
+  // Drag to pan; on touch screens, two fingers pinch to zoom and pan together.
+  // The page sets touch-action: none, so the browser leaves these gestures to us.
+  let drag = null, pinch = null;
+  const pts = new Map();                       // active pointers on the map: id -> {x, y}
+  const twoPts = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+  const endDrag = () => { drag = null; document.body.classList.remove('dragging'); };
   addEventListener('pointerdown', e => {
     lastInput = Date.now();
-    if (isUI(e.target) || e.button !== 0 || !opts.zoom || Z <= 1 || e.clientY < SH) return;
-    touched();
-    drag = { x: e.clientX, y: e.clientY };
-    document.body.classList.add('dragging'); hideTip();
+    if (isUI(e.target) || e.button !== 0 || !opts.zoom || e.clientY < SH) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    touched(); hideTip();
+    if (pts.size === 2) { endDrag(); pinch = twoPts(); }
+    else if (pts.size === 1 && Z > 1) { drag = { x: e.clientX, y: e.clientY }; document.body.classList.add('dragging'); }
   });
   addEventListener('pointermove', e => {
     lastInput = Date.now();
+    if (pts.has(e.pointerId)) {
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pts.size >= 2) {
+        const p = twoPts();
+        if (p.d > 0 && pinch.d > 0) zoomAt(p.x, p.y - SH, p.d / pinch.d);
+        panBy(p.x - pinch.x, p.y - pinch.y);
+        pinch = p;
+        return;
+      }
+    }
     if (drag) {
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (dx || dy) { panBy(dx, dy); drag.x = e.clientX; drag.y = e.clientY; }
@@ -1774,7 +1790,15 @@
     if (isUI(e.target) || e.clientY < SH || e.pointerType === 'touch') { hideTip(); return; }
     tipAt = { x: e.clientX, y: e.clientY }; requestTip();
   });
-  addEventListener('pointerup', () => { if (drag) { drag = null; document.body.classList.remove('dragging'); } });
+  const pointerEnd = e => {
+    pts.delete(e.pointerId);
+    if (pts.size < 2) pinch = null;
+    endDrag();
+    // lifting one finger of a pinch carries on as a one-finger drag
+    if (pts.size === 1 && Z > 1) { const [p] = pts.values(); drag = { x: p.x, y: p.y }; document.body.classList.add('dragging'); }
+  };
+  addEventListener('pointerup', pointerEnd);
+  addEventListener('pointercancel', pointerEnd);
   document.addEventListener('mouseleave', hideTip);
 
   $('zoomCtl').addEventListener('click', e => {
@@ -1949,7 +1973,7 @@
         { opt: 'activeList', name: 'List of active layers', desc: 'At the right edge, with a colour key for heat maps.', redo: 'text' },
       ] },
       { name: 'Interaction', items: [
-        { opt: 'zoom', name: 'Zoom & pan', desc: 'Wheel, drag and + / −. Turn off for a display nobody should touch.' },
+        { opt: 'zoom', name: 'Zoom & pan', desc: 'Wheel, drag, pinch and + / −. Turn off for a display nobody should touch.' },
         { opt: 'autoHome', name: 'Return to whole map after 15 s untouched' },
       ] },
       { name: 'Map centre', seg: 'center' },

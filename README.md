@@ -57,6 +57,7 @@ Every layer has a strength slider, and a list in the corner shows what is switch
 | L | All layers and settings |
 | M | Switch political / satellite map |
 | Scroll, drag, + / − | Zoom and pan |
+| Pinch, drag (touch screens) | Zoom and pan |
 | 0 | Back to the whole map |
 | Home | Whole map, centred on the sun |
 | ← → | Move the map centre 15° |
