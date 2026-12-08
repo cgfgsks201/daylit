@@ -8,6 +8,10 @@ It is one web page. It runs in any modern browser, needs no account or install, 
 
 ## Try it
 
+**In your browser, right now:** [cgfgsks201.github.io/daylit](https://cgfgsks201.github.io/daylit/). Press **F** for full screen and **L** for the layers.
+
+**To keep it, or to run it with no internet:**
+
 1. On this page, click the green **Code** button, then **Download ZIP**.
 2. Unzip it anywhere.
 3. Open the folder and double-click **`index.html`**. It opens in your browser.
@@ -55,6 +59,8 @@ Add `?time=2027-08-02T10:00:00Z` to the address to see another moment (that one 
 ## Does it go online?
 
 No. Everything it needs is in the folder. The one exception is the space station: its orbit is stored in `lib/iss-orbit.js` and slowly goes out of date. When it is more than 30 days old, Daylit asks whether to fetch a fresh one (about 200 bytes from CelesTrak). It only does so if you click yes.
+
+The live version above is the same page, served by GitHub Pages: your browser downloads it from GitHub, and GitHub's usual [privacy terms](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) apply to that visit. Daylit itself has no tracking or analytics, and your settings stay in your own browser.
 
 ## Plans
 
