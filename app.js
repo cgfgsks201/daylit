@@ -29,7 +29,7 @@
     lightPol: false, pop: false, grey: false, maidenhead: false,
     seaNames: false, volcanoes: false, eclipses: false, airRoutes: false, airRoutesStr: 70, co: false, coStr: 65, ships: false, shipsStr: 75,
     empires: false, empiresStr: 55, empireYear: '1815', power: false, grid: false, gridStr: 70,
-    iss: true, moonPos: true, moonLine: false, activeList: true,
+    iss: true, issNext: true, moonPos: true, moonLine: false, activeList: true,
     terminator: 'soft', twilightMode: 'standard',
     zoom: true, autoHome: true, view: null,      // view = { z, lon, lat } when zoomed in
   };
@@ -281,16 +281,22 @@
   const issSunlit = (p, sp) => sunAlt(p.lat, p.lon, sp) > -issReach(p);      // the sun is above the station's own horizon
   const bearing = (lat, lon, lat2, lon2) => { const d = (lon2 - lon) * D2R, a = lat * D2R, b = lat2 * D2R;
     return Math.atan2(Math.sin(d) * Math.cos(b), Math.cos(a) * Math.sin(b) - Math.sin(a) * Math.cos(b) * Math.cos(d)) * R2D; };
-  // gives { area: outline as [lon, lat] points }, or { why } when there is nowhere to see it from
-  function issArea(now) {
+  // three circles, as [lat, lon, radius]: high enough now, still high enough later, and the dark side of civil twilight.
+  // The station can be seen from the places inside all three. Gives { C } or { why } when there can't be any.
+  function issCircles(now) {
     if (issQuality(now) !== 'live') return { why: 'old' };
     const a = ISS.at(now), b = ISS.at(now + ISS_STAY), sp = sunPos(now);
     if (!issSunlit(a, sp) || !issSunlit(b, sunPos(now + ISS_STAY))) return { why: 'shadow' };
-    // three circles, as [lat, lon, radius]: high enough now, still high enough later, and the dark side of civil twilight
-    const C = [[a.lat, a.lon, issReach(a, ISS_UP)], [b.lat, b.lon, issReach(b, ISS_UP)], [-sp.dec, sp.subLon + 180, 84]];
+    const r = issReach(a, ISS_UP);
+    if (sunAlt(a.lat, a.lon, sp) > r - 6) return { why: 'day' };          // no dark ground within reach
+    return { C: [[a.lat, a.lon, r], [b.lat, b.lon, issReach(b, ISS_UP)], [-sp.dec, sp.subLon + 180, 84]] };
+  }
+  // gives { area: outline as [lon, lat] points }, or { why } when there is nowhere to see it from
+  function issArea(now) {
+    const { C, why } = issCircles(now); if (why) return { why };
     const inside = ([lon, lat], [cLat, cLon, r]) => sunAlt(lat, lon, { dec: cLat, subLon: cLon }) >= 90 - r;
     // the edge of the area is made of the stretches of each circle that lie inside the other two
-    const edges = [circlePts(...C[0], 180), circlePts(...C[1], 180), []], to = bearing(C[2][0], C[2][1], a.lat, a.lon);
+    const edges = [circlePts(...C[0], 180), circlePts(...C[1], 180), []], to = bearing(C[2][0], C[2][1], C[0][0], C[0][1]);
     for (let k = -60; k <= 60; k++) edges[2].push(destPt(...C[2], to + k / 4));       // just the part near the station
     const pts = edges.flatMap((e, i) => e.filter(q => C.every((c, j) => j === i || inside(q, c))));
     if (pts.length < 3) return { why: 'day' };
@@ -309,6 +315,65 @@
     if (k !== seenAt) { seenAt = k; seen = issArea(now); }
     return seen;
   }
+
+  // Where it will be visible later: every place the green area is going to pass over, from now to two orbits ahead.
+  // Each pass over dark ground is one zone: { from, to, line: outline, marks: [[lon, lat, from, to], ...] } for the times.
+  const ISS_AHEAD = 2, STEP = 20000;                       // orbits; ms between the moments looked at
+  const issOrbit = 5574000;                                // one orbit, ms (near enough for the next few hours)
+  const xyz = (lat, lon) => { const c = Math.cos(lat * D2R); return [c * Math.cos(lon * D2R), c * Math.sin(lon * D2R), Math.sin(lat * D2R)]; };
+  function issZone(from, to) {
+    // the circles at each moment of the pass, as [direction, cosine of radius], so that a place is quick to test
+    const when = [];
+    for (let t = from; t <= to; t += STEP) { const { C } = issCircles(t); if (C) when.push([t, C.map(([la, lo, r]) => [...xyz(la, lo), Math.cos(r * D2R)])]); }
+    // walk along the track; at each point look sideways, left and right, for the farthest places that get to see it
+    const left = [], right = [], reach = 240000;           // the area runs up to 4 minutes ahead of and behind the station
+    for (let t = from - reach; t <= to + reach + ISS_STAY; t += 15000) {
+      const p = ISS.at(t), n = ISS.at(t + 5000), dir = bearing(p.lat, p.lon, n.lat, n.lon) + 90;
+      const near = when.filter(w => Math.abs(w[0] - t) <= reach + ISS_STAY);
+      const place = d => destPt(p.lat, p.lon, d, dir);
+      const sees = d => { const [lo, la] = place(d), [x, y, z] = xyz(la, lo); return near.some(w => w[1].every(c => c[0] * x + c[1] * y + c[2] * z >= c[3])); };
+      let a = null, b = null;
+      for (let d = -13; d <= 13; d += 0.5) if (sees(d)) { if (a === null) a = d; b = d; }
+      if (a === null) continue;
+      for (let i = 0, h = 0.25; i < 4; i++, h /= 2) { a += sees(a - h) ? -h : 0; b += sees(b + h) ? h : 0; }
+      left.push(place(a)); right.push(place(b));
+    }
+    if (left.length < 3) return null;
+    // one time for a usual pass; for a long one (summer nights in the far north or south) one every 6 minutes along it
+    const marks = [], n = Math.max(1, Math.round((to - from) / 360000));
+    for (let i = 0; i < n; i++) {
+      const k = Math.round((i + 0.5) / n * (left.length - 1)), [x1, y1, z1] = xyz(left[k][1], left[k][0]), [x2, y2, z2] = xyz(right[k][1], right[k][0]);
+      const x = x1 + x2, y = y1 + y2, z = z1 + z2;
+      marks.push([Math.atan2(y, x) * R2D, Math.atan2(z, Math.hypot(x, y)) * R2D, from + (to - from) * i / n, from + (to - from) * (i + 1) / n + ISS_STAY]);
+    }
+    return { from, to, line: [...left, ...right.reverse(), left[0]], marks };
+  }
+  // the passes only change when one ends or a new one comes within range, so they are worked out once and kept
+  let passes = [], passesTo = 0, passesFor = null, zoneNow = null, zoneNowAt = NaN;
+  function issZones(now) {
+    if (passesFor !== ISS || now > passesTo + 60000 || now < passesTo - 120000) {
+      if (passesFor !== ISS || Math.abs(now - passesTo) > 6e5) { passes = []; passesTo = now; passesFor = ISS; }
+      // quick check whether there is a green area at a given moment, without drawing its outline
+      const open = t => { const { C } = issCircles(t); return !!C && [[C[0][1], C[0][0]], ...circlePts(...C[0], 24), ...circlePts(...C[1], 24)]
+        .some(([lo, la]) => C.every(([cLa, cLo, r]) => sunAlt(la, lo, { dec: cLa, subLon: cLo }) >= 89.999 - r)); };
+      const end = now + ISS_AHEAD * issOrbit, known = passes.length ? passes[passes.length - 1].to + 60000 : now;
+      passes = passes.filter(z => z.to > now);
+      for (let t = known; t < end; t += 60000) {
+        if (!open(t)) continue;
+        let a = t, b = t;
+        while (a > t - 60000 && a > now && open(a - 10000)) a -= 10000;
+        while (b < t + issOrbit && open(b + 10000)) b += 10000;
+        const z = b - a >= 60000 && issZone(a, b); if (z) passes.push(z);
+        t = b;
+      }
+      passesTo = now;
+    }
+    // for the pass going on right now, leave out the places it has already gone by
+    const k = Math.floor(now / 10000);
+    if (k !== zoneNowAt) { zoneNowAt = k; const z = passes.find(z => z.from <= now && z.to > now + 30000); zoneNow = z ? issZone(now, z.to) : null; }
+    return [...(zoneNow ? [zoneNow] : []), ...passes.filter(z => z.from > now)];
+  }
+  const fmtSpan = (a, b) => { const x = fmtClock(a), y = fmtClock(b); return x === y ? x : (x.slice(-3) === y.slice(-3) && !opts.hour24 ? x.slice(0, -3) : x) + '–' + y; };
 
   // sunset / twilight events for a place over the next ~day, found minute by minute
   const LEVELS = [[-0.833, 'Sunset', 'Sunrise'], [-6, 'Civil twilight ends', 'Civil dawn'],
@@ -1271,7 +1336,7 @@
     // ground track: the last ~half orbit faint, the next orbit and a half dashed
     const past = [], next = [];
     for (let t = -45; t <= 0; t += 0.5) past.push(ISS.at(now + t * 60000));
-    for (let t = 0; t <= 140; t += 0.5) next.push(ISS.at(now + t * 60000));
+    for (let t = 0; t <= (opts.issNext ? ISS_AHEAD * issOrbit / 60000 : 140); t += 0.5) next.push(ISS.at(now + t * 60000));
     const ll = a => a.map(o => [o.lon, o.lat]);
     const sure = q === 'live' ? 1 : q === 'approx' ? 0.8 : 0.55;
     m.lineCap = 'round';
@@ -1290,6 +1355,22 @@
       const low = area.reduce((a, b) => b[1] < a[1] ? b : a);      // label under its southern edge
       m.font = `600 ${Math.round(F * 0.8)}px "Segoe UI", Arial, sans-serif`; m.textAlign = 'center'; m.textBaseline = 'top';
       for (const x of sxs(low[0], 60)) haloText(m, 'visible now', x, sy(low[1]) + 4, '#a5ffc8', 'rgba(0,0,0,.75)', 3);
+    }
+    // dashed green: where it will be visible later on this orbit, and fainter on the next one, with the times
+    if (opts.issNext) {
+      m.font = `700 ${Math.round(F * 1.15)}px "Segoe UI", Arial, sans-serif`; m.textAlign = 'center'; m.textBaseline = 'middle';
+      for (const z of issZones(now)) {
+        const k = z.from - now < issOrbit ? 1 : 0.6;
+        m.beginPath(); geoPath(m, z.line);
+        m.fillStyle = `rgba(90,255,160,${0.12 * k})`; m.fill();
+        m.setLineDash([6, 4]); m.strokeStyle = `rgba(125,255,176,${0.95 * k})`; m.lineWidth = 1.8; m.stroke(); m.setLineDash([]);
+        if (z.from <= now) continue;
+        const say = (a, b, x, y) => haloText(m, fmtSpan(a, b), x, y, `rgba(165,255,200,${0.4 + 0.6 * k})`, 'rgba(0,0,0,.85)', 4);
+        let shown = false;
+        for (const [lon, lat, a, b] of z.marks) for (const x of sxs(lon, 80)) { const y = sy(lat); if (x > 60 && x < W - 60 && y > 20 && y < HM - 20) shown = true; say(a, b, x, y); }
+        // zoomed in with the time out of view: write it in the middle of the screen, if that is inside the zone
+        if (!shown && Z > 1 && z.marks.length === 1 && m.isPointInPath(W / 2 * dpr, HM / 2 * dpr)) say(z.marks[0][2], z.marks[0][3], W / 2, HM / 2 - F * 2.5 * (1 + (k < 1)));
+      }
     }
     // the station: a small body with solar wings
     const label = ISS.name + (q === 'live' ? '' : q === 'approx' ? ' (approx.)' : ' (estimated)');
@@ -2053,6 +2134,7 @@
       ] },
       { name: 'Space', items: [
         { opt: 'iss', name: 'International Space Station', redo: 'frame', listed: true, desc: () => issDesc(nowMs()) },
+        { opt: 'issNext', name: 'Where the station will be visible next', desc: 'Dashed green zones along its track for this orbit and the next, with the time in your time zone. Be outside with a clear sky at that time.', redo: 'frame' },
       ] },
       { name: 'Grid', items: [
         { opt: 'parallels', name: 'Equator, tropics & polar circles', redo: 'map' },
@@ -2137,7 +2219,8 @@
     const q = issQuality(now), { area, why } = issSeen(now), sub = s => `<div class="sub">${s}</div>`;
     return sub('<span style="color:#fff0aa">○</span> above the horizon') +
       sub(area ? '<span style="color:#7dffb0">●</span> visible now, if the sky is clear' : why === 'shadow' ? 'in Earth\'s shadow: can\'t be seen now'
-        : why === 'day' ? 'over daylight: can\'t be seen now' : q === 'approx' ? 'position approximate' : 'position estimated');
+        : why === 'day' ? 'over daylight: can\'t be seen now' : q === 'approx' ? 'position approximate' : 'position estimated') +
+      (opts.issNext && q === 'live' ? sub('<span style="display:inline-block;width:1.3vh;height:.9vh;border:.15vh dashed #7dffb0;border-radius:.3vh"></span> visible later, at the time shown') : '');
   }
   // colour keys for the heat maps (same stops as the pre-computed images)
   const LEGENDS = {
