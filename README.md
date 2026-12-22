@@ -37,7 +37,7 @@ Works in Chrome, Edge and Firefox on Windows, macOS and Linux. Any screen shape 
 **Switch on in the Layers panel (press L):**
 
 - **Sun and moon:** twilight bands (civil, nautical, astronomical), the analemma, where the moon is overhead and where it is rising, solar eclipse paths to 2035
-- **Space:** the International Space Station with its track, the circle where it is above the horizon, and a green area where you can go outside and see it right now
+- **Space:** the International Space Station with its track, the circle where it is above the horizon, a green area where you can go outside and see it right now, and dashed green zones, with times, where it will be visible on this orbit and the next
 - **Maps:** political or satellite, greyscale, time zones, countries, states, 7,000+ cities, sea names
 - **The human world:** city lights at night, light pollution, population, shipping lanes, air routes, power plants, the power grid
 - **Earth:** volcanoes, carbon monoxide in the air by month
