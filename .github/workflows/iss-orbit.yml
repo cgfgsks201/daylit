@@ -39,5 +39,11 @@ jobs:
           git commit -m "Refresh ISS orbit" -- lib/iss-orbit.js
           git pull --rebase
           git push
-          # A commit made by a workflow doesn't rebuild a GitHub Pages site by itself, so ask for it.
-          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          # GitHub's docs say a commit made by a workflow doesn't rebuild a Pages site; in practice it often does.
+          # So look first, and ask for a build only if none has started for this commit.
+          sleep 30
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/pages/builds/latest" --jq .commit)" = "$(git rev-parse HEAD)" ]; then
+            echo "GitHub is already publishing it."
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          fi
