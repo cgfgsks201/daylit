@@ -1,0 +1,43 @@
+# Keeps the space station's orbit on the live site fresh.
+#
+# Every 6 hours this looks at lib/iss-orbit.js. If the orbit in it is over a day old, it downloads the latest one from
+# CelesTrak (so about one small download a day), saves it to this repository and publishes the site again.
+# To run it yourself: Actions tab > Refresh ISS orbit > Run workflow. To stop it: the ... menu there > Disable workflow.
+name: Refresh ISS orbit
+
+on:
+  schedule:
+    - cron: '23 1,7,13,19 * * *'
+  workflow_dispatch:
+  push:                       # also try it out straight away whenever the job itself is changed
+    branches: [main]
+    paths: ['.github/workflows/iss-orbit.yml', 'tools/refresh-iss-orbit.mjs']
+
+permissions:
+  contents: write             # save the new orbit
+  pages: write                # publish the site again
+
+concurrency: iss-orbit
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Get the latest orbit if ours is over a day old
+        run: node tools/refresh-iss-orbit.mjs
+
+      - name: Save it and publish the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- lib/iss-orbit.js; then echo "No change to save."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh ISS orbit" -- lib/iss-orbit.js
+          git pull --rebase
+          git push
+          # A commit made by a workflow doesn't rebuild a GitHub Pages site by itself, so ask for it.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"

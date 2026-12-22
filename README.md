@@ -37,7 +37,7 @@ Works in Chrome, Edge and Firefox on Windows, macOS and Linux. Any screen shape 
 **Switch on in the Layers panel (press L):**
 
 - **Sun and moon:** twilight bands (civil, nautical, astronomical), the analemma, where the moon is overhead and where it is rising, solar eclipse paths to 2035
-- **Space:** the International Space Station with its track and the area that can see it
+- **Space:** the International Space Station with its track, the circle where it is above the horizon, and a green area where you can go outside and see it right now
 - **Maps:** political or satellite, greyscale, time zones, countries, states, 7,000+ cities, sea names
 - **The human world:** city lights at night, light pollution, population, shipping lanes, air routes, power plants, the power grid
 - **Earth:** volcanoes, carbon monoxide in the air by month
@@ -70,9 +70,9 @@ If it feels slow on your device, add `?perf` to the address: a small box in the 
 
 ## Does it go online?
 
-No. Everything it needs is in the folder. The one exception is the space station: its orbit is stored in `lib/iss-orbit.js` and slowly goes out of date. When it is more than 30 days old, Daylit asks whether to fetch a fresh one (about 200 bytes from CelesTrak). It only does so if you click yes.
+No. Everything it needs is in the folder. The one exception is the space station: its orbit is stored in `lib/iss-orbit.js` and goes out of date within days. Daylit shows where the station is visible only while that orbit is under 3 days old. When it is more than 7 days old, Daylit asks whether to fetch a fresh one (about 200 bytes from CelesTrak). It only does so if you click yes. To get one sooner, switch the space station layer off and on.
 
-The live version above is the same page, served by GitHub Pages: your browser downloads it from GitHub, and GitHub's usual [privacy terms](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) apply to that visit. Daylit itself has no tracking or analytics, and your settings stay in your own browser.
+The live version above is the same page, served by GitHub Pages: your browser downloads it from GitHub, and GitHub's usual [privacy terms](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) apply to that visit. Its copy of the station's orbit is refreshed about once a day, and a page left open reads that file again from the same site every 6 hours, so a display that is never reloaded stays right. Daylit itself has no tracking or analytics, and your settings stay in your own browser.
 
 ## Plans
 
@@ -88,6 +88,7 @@ Ideas, bug reports and pull requests are welcome in the Issues tab.
 | `app.js` | All of Daylit's code |
 | `lib/` | Map data, images and two small libraries. Licences in [lib/LICENSES](lib/LICENSES/README.md) |
 | `lib/iss-orbit.js` | The space station's orbit (instructions inside for refreshing it by hand) |
+| `tools/refresh-iss-orbit.mjs` | Puts the latest orbit into that file. On GitHub, `.github/workflows/iss-orbit.yml` runs it every 6 hours |
 | `tools/precompute.ps1` | Rebuilds the light-pollution and population maps (Windows PowerShell) |
 | `tools/convert-downloads.ps1` | Rebuilds the other data files from their original downloads, and lists every download address |
 | `docs/SOURCES.md` | Where every bundled file came from, and its licence |

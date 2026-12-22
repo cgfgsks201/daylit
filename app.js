@@ -182,22 +182,28 @@
     return { at, epoch, until, fetched: d.fetched, name: d.name || 'ISS', from: d.from, histN };
   }
   const issAgeDays = now => ISS ? (now - ISS.epoch) / 864e5 : Infinity;
-  const issQuality = now => { const a = Math.abs(issAgeDays(now)); return a < 3 ? 'live' : a < 30 ? 'approx' : 'guess'; };
+  // How long one orbit can be trusted, from running this code on about 2,500 past ones and comparing it with where the
+  // station really went (docs/SOURCES.md). Up to 3 days old, it is good enough to say where the station can be seen.
+  // After a week it is often minutes out: engine boosts come about every four weeks, and the orbit can't know of them.
+  const ISS_SURE = 3, ISS_ASK = 7;   // days
+  const issQuality = now => { const a = Math.abs(issAgeDays(now)); return a < ISS_SURE ? 'live' : a < ISS_ASK ? 'approx' : 'guess'; };
 
-  // When the orbit is over 30 days old, offer to fetch a new one from CelesTrak. Nothing is fetched unless you
-  // click; "Use the estimate" is remembered for 30 days, and the box goes away by itself after a minute so a
-  // display nobody touches isn't left with it on screen.
+  // When the orbit is over 7 days old, offer to fetch a new one from CelesTrak (over 3 days if you switch the layer on
+  // by hand). Nothing is fetched unless you click; "Use the estimate" is remembered for 30 days, and the box goes away
+  // by itself after a minute so a display nobody touches isn't left with it on screen. A display left running is asked
+  // once a day at most. With ?time= far from today it isn't offered: a new orbit would be just as far off.
   const ISS_URL = 'https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE';
   const ISS_SNOOZE = 'daylit.issSnooze';
   const issAsk = $('issAsk'), issQ = issAsk.querySelector('.q');
-  let issAskT;
+  let issAskT, issAskedAt = 0;
   function issMaybeAsk(explicit) {
-    const now = nowMs();
-    if (!opts.iss || !ISS || now >= ISS.until || issQuality(now) !== 'guess') return;
-    if (!explicit && Date.now() < (+localStorage.getItem(ISS_SNOOZE) || 0)) return;
-    const days = Math.floor(issAgeDays(now));
+    const now = nowMs(), q = issQuality(now);
+    if (!opts.iss || !ISS || now >= ISS.until || (explicit ? q === 'live' : q !== 'guess') || Math.abs(timeOffset) > ISS_ASK * 864e5) return;
+    if (!explicit && Date.now() < Math.max(+localStorage.getItem(ISS_SNOOZE) || 0, issAskedAt + 864e5)) return;
+    issAskedAt = Date.now();
+    const days = Math.floor(Math.abs(issAgeDays(now)));
     issQ.innerHTML = `<b>The space station's orbit data is ${days} days old</b>` +
-      `<span>Its track is still the right shape, but where the station is along it is now only a guess. ` +
+      `<span>Its track is still the right shape, but the station could be minutes ahead or behind, so Daylit can't show where it is visible. ` +
       `Fetch the latest orbit from CelesTrak, or keep showing the estimate?</span>`;
     issAsk.classList.remove('hidden', 'done', 'busy');
     clearTimeout(issAskT); issAskT = setTimeout(hideIssAsk, 60000);
@@ -223,11 +229,10 @@
       localStorage.setItem(ISS_STORE, JSON.stringify({ tle1: l1, tle2: l2, fetched: new Date().toISOString().slice(0, 10),
         hist: [...h].sort((a, b) => a[0] - b[0]).slice(-60) }));
       localStorage.removeItem(ISS_SNOOZE);
-      ISS = makeISS(issSource());
-      requestFrame(); updateActiveList(); if (!panel.classList.contains('hidden')) renderPanel();
+      issReload();
       const q = issQuality(nowMs());
-      issNote(`<b>Orbit updated</b><span>Orbit data from ${fmtDate(ISS.epoch)}. ` + (q === 'live' ? 'The station\'s position is accurate to a few km again.'
-        : q === 'approx' ? 'The station\'s position is roughly right.' : 'This is the newest orbit CelesTrak has, but it is still over 30 days from the time shown, so the position is still a guess.') + '</span>');
+      issNote(`<b>Orbit updated</b><span>Orbit data from ${fmtDate(ISS.epoch)}. ` + (q === 'live' ? 'The station is back where it should be, and Daylit can show where it is visible again.'
+        : q === 'approx' ? 'The station\'s position is roughly right.' : `This is the newest orbit CelesTrak has, but it is still over ${ISS_ASK} days from the time shown, so the position is still a guess.`) + '</span>');
     } catch (e) {
       localStorage.setItem(ISS_SNOOZE, Date.now() + 864e5);
       issNote('<b>Couldn\'t reach CelesTrak</b><span>This computer may be offline. Showing the estimate for now; Daylit will offer again tomorrow.</span>');
@@ -240,8 +245,21 @@
     else { localStorage.setItem(ISS_SNOOZE, Date.now() + 30 * 864e5); hideIssAsk(); }
   });
   issAsk.addEventListener('dblclick', e => e.stopPropagation());
+  function issReload() {      // new orbit data has arrived: use the newest there is
+    ISS = makeISS(issSource()); seenAt = NaN;
+    requestFrame(); updateActiveList(); if (!panel.classList.contains('hidden')) renderPanel();
+  }
+  // A display can stay open for weeks, so every 6 hours read lib/iss-orbit.js again from wherever this page came from.
+  // On the live site that file is refreshed about once a day; in a downloaded copy it only changes if you change it.
+  function issReread() {
+    const s = document.createElement('script');
+    s.src = 'lib/iss-orbit.js?t=' + Date.now();
+    s.onload = () => { s.remove(); issReload(); issMaybeAsk(false); };
+    s.onerror = () => { s.remove(); issMaybeAsk(false); };
+    document.body.appendChild(s);
+  }
 
-  // a point a given angular distance and bearing from another (for the ISS footprint and the moon's horizon)
+  // a point a given angular distance and bearing from another (for the ISS circles and the moon's horizon)
   function destPt(lat, lon, dist, brg) {
     const p = lat * D2R, d = dist * D2R, b = brg * D2R;
     const p2 = Math.asin(Math.sin(p) * Math.cos(d) + Math.cos(p) * Math.sin(d) * Math.cos(b));
@@ -250,6 +268,47 @@
 
   const sunAlt = (lat, lon, sp) => Math.asin(clamp(Math.sin(lat * D2R) * Math.sin(sp.dec * D2R) +
     Math.cos(lat * D2R) * Math.cos(sp.dec * D2R) * Math.cos((lon - sp.subLon) * D2R), -1, 1)) * R2D;
+
+  // ---------------- where the space station can be seen ----------------
+  // The circle where it is above the horizon promises too much. The station has no lights of its own: it shows only
+  // while sunlight still reaches it and the sky below is dark, so for most of the night it passes over unseen, in
+  // Earth's shadow. And near the rim of that circle it is too low, behind trees and hills. So the green area is where
+  // all of this is true now and for 2 more minutes, which leaves time to get outside: the station is in sunlight and
+  // at least 10° up, and the sun is at least 6° below the horizon.
+  const ISS_UP = 10, ISS_STAY = 120000;
+  // how far (in degrees) from the point below it the station still stands `up` degrees above the horizon
+  const issReach = (p, up = 0) => Math.acos(Math.cos(up * D2R) / (1 + p.alt / 6378.135)) * R2D - up;
+  const issSunlit = (p, sp) => sunAlt(p.lat, p.lon, sp) > -issReach(p);      // the sun is above the station's own horizon
+  const bearing = (lat, lon, lat2, lon2) => { const d = (lon2 - lon) * D2R, a = lat * D2R, b = lat2 * D2R;
+    return Math.atan2(Math.sin(d) * Math.cos(b), Math.cos(a) * Math.sin(b) - Math.sin(a) * Math.cos(b) * Math.cos(d)) * R2D; };
+  // gives { area: outline as [lon, lat] points }, or { why } when there is nowhere to see it from
+  function issArea(now) {
+    if (issQuality(now) !== 'live') return { why: 'old' };
+    const a = ISS.at(now), b = ISS.at(now + ISS_STAY), sp = sunPos(now);
+    if (!issSunlit(a, sp) || !issSunlit(b, sunPos(now + ISS_STAY))) return { why: 'shadow' };
+    // three circles, as [lat, lon, radius]: high enough now, still high enough later, and the dark side of civil twilight
+    const C = [[a.lat, a.lon, issReach(a, ISS_UP)], [b.lat, b.lon, issReach(b, ISS_UP)], [-sp.dec, sp.subLon + 180, 84]];
+    const inside = ([lon, lat], [cLat, cLon, r]) => sunAlt(lat, lon, { dec: cLat, subLon: cLon }) >= 90 - r;
+    // the edge of the area is made of the stretches of each circle that lie inside the other two
+    const edges = [circlePts(...C[0], 180), circlePts(...C[1], 180), []], to = bearing(C[2][0], C[2][1], a.lat, a.lon);
+    for (let k = -60; k <= 60; k++) edges[2].push(destPt(...C[2], to + k / 4));       // just the part near the station
+    const pts = edges.flatMap((e, i) => e.filter(q => C.every((c, j) => j === i || inside(q, c))));
+    if (pts.length < 3) return { why: 'day' };
+    // put the points in order by going round their middle
+    let x = 0, y = 0, z = 0;
+    for (const [lon, lat] of pts) { const c = Math.cos(lat * D2R); x += c * Math.cos(lon * D2R); y += c * Math.sin(lon * D2R); z += Math.sin(lat * D2R); }
+    const mLat = Math.atan2(z, Math.hypot(x, y)) * R2D, mLon = Math.atan2(y, x) * R2D;
+    const area = pts.map(q => [bearing(mLat, mLon, q[1], q[0]), q]).sort((p, q) => p[0] - q[0]).map(q => q[1]);
+    area.push(area[0]);
+    return { area };
+  }
+  // worked out once every 2 seconds at most, since panning and zooming redraw the map many times a second
+  let seenAt = NaN, seen;
+  function issSeen(now) {
+    const k = Math.floor(now / 2000);
+    if (k !== seenAt) { seenAt = k; seen = issArea(now); }
+    return seen;
+  }
 
   // sunset / twilight events for a place over the next ~day, found minute by minute
   const LEVELS = [[-0.833, 'Sunset', 'Sunrise'], [-6, 'Civil twilight ends', 'Civil dawn'],
@@ -1218,13 +1277,21 @@
     m.lineCap = 'round';
     m.beginPath(); geoPath(m, ll(past)); m.strokeStyle = `rgba(255,240,170,${0.55 * sure})`; m.lineWidth = 1.6; m.stroke();
     m.beginPath(); geoPath(m, ll(next)); m.setLineDash([5, 5]); m.strokeStyle = `rgba(255,240,170,${0.5 * sure})`; m.lineWidth = 1.2; m.stroke(); m.setLineDash([]);
-    // footprint: where the station is above the horizon
-    const foot = Math.acos(1 / (1 + p.alt / 6378.135)) * R2D;
-    m.beginPath(); geoPath(m, circlePts(p.lat, p.lon, foot));
-    m.fillStyle = `rgba(255,240,170,${0.07 * sure})`; m.fill();
-    m.strokeStyle = `rgba(255,240,170,${0.6 * sure})`; m.lineWidth = 1.2; m.stroke();
+    // thin circle: where the station is above the horizon, seen or not
+    m.beginPath(); geoPath(m, circlePts(p.lat, p.lon, issReach(p)));
+    m.fillStyle = `rgba(255,240,170,${0.05 * sure})`; m.fill();
+    m.strokeStyle = `rgba(255,240,170,${0.45 * sure})`; m.lineWidth = 1; m.stroke();
+    // green area: go outside here and you can see it
+    const { area } = issSeen(now), y = sy(p.lat), u = clamp(HM / 150, 4, 9);
+    if (area) {
+      m.beginPath(); geoPath(m, area);
+      m.fillStyle = 'rgba(90,255,160,.2)'; m.fill();
+      m.strokeStyle = 'rgba(125,255,176,.95)'; m.lineWidth = 2; m.stroke();
+      const low = area.reduce((a, b) => b[1] < a[1] ? b : a);      // label under its southern edge
+      m.font = `600 ${Math.round(F * 0.8)}px "Segoe UI", Arial, sans-serif`; m.textAlign = 'center'; m.textBaseline = 'top';
+      for (const x of sxs(low[0], 60)) haloText(m, 'visible now', x, sy(low[1]) + 4, '#a5ffc8', 'rgba(0,0,0,.75)', 3);
+    }
     // the station: a small body with solar wings
-    const y = sy(p.lat), u = clamp(HM / 150, 4, 9);
     const label = ISS.name + (q === 'live' ? '' : q === 'approx' ? ' (approx.)' : ' (estimated)');
     for (const x of sxs(p.lon, 40)) {
       m.fillStyle = 'rgba(0,0,0,.55)'; m.fillRect(x - u * 2.2 - 1, y - u * 0.9 - 1, u * 4.4 + 2, u * 1.8 + 2);
@@ -1749,6 +1816,7 @@
     if (opts.zoom && opts.view && opts.view.z > 1) { Z = Math.min(opts.view.z, ZMAX); VC = wrap180(opts.view.lon); VLAT = opts.view.lat; }
     build(); built = true; syncZoomUI(); syncMenu(); frame(); updateYou(nowMs()); loop();
     setTimeout(() => issMaybeAsk(false), 2500);
+    setInterval(issReread, 6 * 36e5);
     // get the zoom-in data ready while idle, so the first zoom doesn't stall
     const idle = window.requestIdleCallback || (f => setTimeout(f, 1500));
     idle(() => ensureFast());
@@ -2058,10 +2126,18 @@
     const age = `Orbit data from ${fmtDate(ISS.epoch)} (${days === 0 ? 'today' : days === 1 ? '1 day old' : days + ' days old'}` +
       `${ISS.from === 'fetched' ? ', fetched from CelesTrak' : ''}).`;
     if (now >= ISS.until) return 'Not shown after ' + fmtDate(ISS.until - 1) + ' (planned end of the station).';
-    return age + (q === 'live' ? ' Position accurate to a few km.' : q === 'approx' ? ' Position roughly right; refresh lib/iss-orbit.js for accuracy.'
+    return age + (q === 'live' ? ` Green area: go outside there and you can see it now, if the sky is clear. It is in sunlight, the sky below is dark, and it stays at least ${ISS_UP}° up for 2 more minutes. Thin circle: above the horizon, seen or not.`
+      : q === 'approx' ? ' Position roughly right, but not sure enough to show where it is visible. Switch this off and on to fetch a newer orbit.'
       : ' The track\'s shape is right, but where the station is along it is only a guess' +
         (ISS.histN > 1 ? ` (using its average speed over ${ISS.histN} past orbit sets)` : '') +
         '. Switch this off and on to fetch a new orbit, or refresh lib/iss-orbit.js.');
+  }
+  // the station's lines in the corner list: what the two outlines mean, or why there is no green area
+  function issKey(now) {
+    const q = issQuality(now), { area, why } = issSeen(now), sub = s => `<div class="sub">${s}</div>`;
+    return sub('<span style="color:#fff0aa">○</span> above the horizon') +
+      sub(area ? '<span style="color:#7dffb0">●</span> visible now, if the sky is clear' : why === 'shadow' ? 'in Earth\'s shadow: can\'t be seen now'
+        : why === 'day' ? 'over daylight: can\'t be seen now' : q === 'approx' ? 'position approximate' : 'position estimated');
   }
   // colour keys for the heat maps (same stops as the pre-computed images)
   const LEGENDS = {
@@ -2088,7 +2164,7 @@
       if (!it.listed || !opts[it.opt]) continue;
       if (it.opt === 'iss' && ISS && nowMs() >= ISS.until) continue;
       let extra = '';
-      if (it.opt === 'iss' && issQuality(nowMs()) !== 'live') extra = `<div class="sub">${issQuality(nowMs()) === 'approx' ? 'position approximate' : 'position estimated'}</div>`;
+      if (it.opt === 'iss' && ISS) extra = issKey(nowMs());
       if (it.opt === 'volcanoes') extra = VOLC_KEY;
       if (it.opt === 'power') extra = POWER_KEY;
       if (it.opt === 'empires') extra = `<div class="sub">as in ${yearLabel(opts.empireYear)}</div>`;

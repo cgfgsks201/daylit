@@ -92,7 +92,7 @@ Status: **Built** = in Daylit now · **Planned** = possible, not built yet · **
 
 | Layer | Group | Status | Source and terms |
 |---|---|---|---|
-| ISS position, footprint and track | Offline | **Built** | One CelesTrak orbit (TLE) in `lib/iss-orbit.js`, worked out locally. Exact for days, a guess after a month or two (boosts and drag), drawn until 2034. After 30 days it offers to fetch a fresh orbit from CelesTrak (only on a click), and past fetches are averaged for long-range guesses; or paste a fresh TLE into the file |
+| ISS position, track and where it is visible | Offline | **Built** | One CelesTrak orbit (TLE) in `lib/iss-orbit.js`, worked out locally and drawn until 2034. The thin circle is where the station is above the horizon. The green area is where you can go outside and see it now, shown only while the orbit is under 3 days old. After 7 days it offers to fetch a fresh orbit from CelesTrak (only on a click), and past fetches are averaged for long-range guesses. On GitHub the file is refreshed about once a day. Accuracy figures are in `SOURCES.md` |
 | Other satellites (by group, with trails) | Free live | Planned | CelesTrak orbit data, positions computed locally with satellite.js (MIT). **Fetch at most every 2 h, through the helper**: CelesTrak blocks addresses that over-poll. Useful groups: recent launches, Starlink, GPS, weather satellites, space stations, amateur satellites |
 | Satellite overhead alert | Free live | Planned | Same data |
 | ISS live Earth view | Free live | Planned | NASA's official live stream, embedded. Often offline |
